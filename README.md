@@ -20,6 +20,9 @@ You know those "free video downloader" sites: pop-ups, fake download buttons, a 
 2. Put it anywhere you like (your Desktop is fine) and double-click it. There's nothing to install.
 3. Windows might say "Windows protected your PC", because the app isn't signed by a big company. Click **More info**, then **Run anyway**.
 4. The first time it opens, it spends a minute setting itself up (see below). After that it starts straight away.
+5. It also adds itself to the Start menu, so next time you can just type "Media Grabber" in the Windows search bar. If you move the exe, open it once from its new spot and the shortcut follows.
+
+To remove it, delete the exe, the `Media Grabber` shortcut in the Start menu, and the `%LOCALAPPDATA%\media-grabber` folder.
 
 Windows 10 or 11, 64-bit.
 

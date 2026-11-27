@@ -17,12 +17,14 @@ use std::sync::{Arc, Mutex};
 struct Settings {
     folder: PathBuf,
     format: Format,
+    /// The exe the Start menu shortcut was last made for, so it's only redone when the app moves.
+    shortcut: Option<PathBuf>,
 }
 
 impl Default for Settings {
     fn default() -> Self {
         let home = std::env::var_os("USERPROFILE").map(PathBuf::from).unwrap_or_default();
-        Self { folder: home.join("Downloads"), format: Format::Mp4Best }
+        Self { folder: home.join("Downloads"), format: Format::Mp4Best, shortcut: None }
     }
 }
 
@@ -55,7 +57,7 @@ fn main() -> eframe::Result {
 
 impl App {
     fn new(cc: &eframe::CreationContext) -> Self {
-        let app = Self {
+        let mut app = Self {
             settings: cc.storage.and_then(|s| eframe::get_value(s, eframe::APP_KEY)).unwrap_or_default(),
             links: String::new(),
             notice: String::new(),
@@ -67,6 +69,13 @@ impl App {
             app.engine.lock().unwrap().ready = true;
         } else {
             app.run_engine(cc.egui_ctx.clone(), false);
+        }
+        // There's no installer, so without this Windows search can't find the app.
+        if let (Ok(exe), Some(lnk)) = (std::env::current_exe(), shortcut_path()) {
+            if app.settings.shortcut.as_ref() != Some(&exe) || !lnk.is_file() {
+                app.settings.shortcut = Some(exe.clone());
+                std::thread::spawn(move || make_shortcut(&lnk, &exe));
+            }
         }
         app
     }
@@ -223,6 +232,32 @@ impl App {
     }
 }
 
+fn shortcut_path() -> Option<PathBuf> {
+    let appdata = PathBuf::from(std::env::var_os("APPDATA")?);
+    Some(appdata.join(r"Microsoft\Windows\Start Menu\Programs\Media Grabber.lnk"))
+}
+
+/// Writes (or repoints) the Start menu shortcut through Windows' own WScript.Shell.
+/// A failure just means no shortcut; the next launch tries again since the .lnk is missing.
+fn make_shortcut(lnk: &std::path::Path, exe: &std::path::Path) {
+    let dir = exe.parent().unwrap_or(exe);
+    let script = format!(
+        "$s = (New-Object -ComObject WScript.Shell).CreateShortcut({}); $s.TargetPath = {}; $s.WorkingDirectory = {}; $s.Description = 'Download videos and music'; $s.Save()",
+        ps_quote(lnk),
+        ps_quote(exe),
+        ps_quote(dir)
+    );
+    let mut cmd = std::process::Command::new("powershell");
+    cmd.args(["-NoProfile", "-NonInteractive", "-Command", &script]);
+    engine::hide_window(&mut cmd);
+    let _ = cmd.status();
+}
+
+/// A PowerShell single-quoted string: nothing inside is expanded, and ' is doubled.
+fn ps_quote(path: &std::path::Path) -> String {
+    format!("'{}'", path.display().to_string().replace('\'', "''"))
+}
+
 fn show_in_folder(path: &std::path::Path) {
     use std::os::windows::process::CommandExt;
     let arg = if path.is_file() { format!("/select,\"{}\"", path.display()) } else { format!("\"{}\"", path.display()) };
@@ -248,5 +283,14 @@ impl eframe::App for App {
 impl Drop for App {
     fn drop(&mut self) {
         self.jobs.iter().for_each(job::cancel);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn quotes_paths_for_powershell() {
+        let q = super::ps_quote(std::path::Path::new(r"C:\Users\O'Neil\$x\Media Grabber.exe"));
+        assert_eq!(q, r"'C:\Users\O''Neil\$x\Media Grabber.exe'");
     }
 }
