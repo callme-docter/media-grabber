@@ -1,18 +1,21 @@
 name: Build and release
 
-# Pushes to the feature branch build an .exe you can download from the run's "Artifacts".
-# Pushing a tag that starts with "v" (for example v0.2.0) builds the .exe and, only if the
-# build succeeds, publishes it on a GitHub release with automatically generated notes.
+# Pull requests into main: build and test on Windows so we know it compiles before merging.
+#   Nothing is published from a pull request.
+# Tags starting with "v" (for example v0.2.0): build and test on Windows and, only if that
+#   succeeds, publish Media-Grabber.exe on a GitHub release with generated notes.
 on:
+  pull_request:
+    branches: [main]
   push:
-    branches: [rgb-theme-and-paste-button]
     tags: ["v*"]
   workflow_dispatch:
 
-# One run per branch or tag at a time, so a tag can't produce two releases at once.
+# One run per pull request or tag at a time. A newer push to a PR cancels its outdated build,
+# but a tag run is never cancelled, so a release can't be interrupted halfway.
 concurrency:
   group: build-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -47,9 +50,9 @@ jobs:
           if-no-files-found: error
 
   release:
-    # Runs only for v* tags, and only after the Windows job above finished successfully.
+    # Only for a pushed v* tag (never a pull request), and only after the Windows job succeeded.
     needs: windows
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
       contents: write
