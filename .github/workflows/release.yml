@@ -1,15 +1,21 @@
 name: Build and release
 
 # Pushes to the feature branch build an .exe you can download from the run's "Artifacts".
-# Pushing a tag that starts with "v" (for example v0.2.0) also publishes it as a GitHub release.
+# Pushing a tag that starts with "v" (for example v0.2.0) builds the .exe and, only if the
+# build succeeds, publishes it on a GitHub release with automatically generated notes.
 on:
   push:
     branches: [rgb-theme-and-paste-button]
     tags: ["v*"]
   workflow_dispatch:
 
+# One run per branch or tag at a time, so a tag can't produce two releases at once.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   windows:
@@ -38,10 +44,42 @@ jobs:
         with:
           name: Media-Grabber-windows
           path: dist/Media-Grabber.exe
+          if-no-files-found: error
+
+  release:
+    # Runs only for v* tags, and only after the Windows job above finished successfully.
+    needs: windows
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Get the compiled exe
+        uses: actions/download-artifact@v4
+        with:
+          name: Media-Grabber-windows
+          path: dist
+
+      - name: Check whether this tag already has the exe on a release
+        id: existing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          if gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[].name' 2>/dev/null | grep -qx 'Media-Grabber.exe'; then
+            echo "A release for $TAG already has Media-Grabber.exe, leaving it alone."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: steps.existing.outputs.publish == 'true'
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ github.ref_name }}
+          name: Media Grabber ${{ github.ref_name }}
           files: dist/Media-Grabber.exe
           generate_release_notes: true
+          fail_on_unmatched_files: true
