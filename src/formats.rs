@@ -7,6 +7,7 @@ pub enum Format {
     Mp4_720,
     Webm,
     Mkv,
+    Gif,
     Mp3,
     M4a,
     Flac,
@@ -14,13 +15,20 @@ pub enum Format {
     Opus,
 }
 
+/// Fits the GIF in 480x480 at 15 fps with its own colour palette. It's cut to 30 s because GIFs are
+/// huge, and cut inside the filter because palettegen would otherwise read the whole video first.
+const GIF: &str = "VideoConvertor:-an -vf \"trim=duration=30,fps=15,\
+    scale='min(480,iw)':'min(480,ih)':force_original_aspect_ratio=decrease:flags=lanczos,\
+    split[a][b];[a]palettegen[p];[b][p]paletteuse=dither=bayer:bayer_scale=5\"";
+
 impl Format {
-    pub const ALL: [Format; 10] = [
+    pub const ALL: [Format; 11] = [
         Format::Mp4Best,
         Format::Mp4_1080,
         Format::Mp4_720,
         Format::Webm,
         Format::Mkv,
+        Format::Gif,
         Format::Mp3,
         Format::M4a,
         Format::Flac,
@@ -35,6 +43,7 @@ impl Format {
             Format::Mp4_720 => "MP4 video - 720p",
             Format::Webm => "WEBM video",
             Format::Mkv => "MKV video",
+            Format::Gif => "GIF - first 30 seconds",
             Format::Mp3 => "MP3 audio",
             Format::M4a => "M4A audio",
             Format::Flac => "FLAC audio",
@@ -49,6 +58,7 @@ impl Format {
             Format::Mp4Best | Format::Mp4_1080 | Format::Mp4_720 => "mp4",
             Format::Webm => "webm",
             Format::Mkv => "mkv",
+            Format::Gif => "gif",
             Format::Mp3 => "mp3",
             Format::M4a => "m4a",
             Format::Flac => "flac",
@@ -68,6 +78,7 @@ impl Format {
             // WEBM only holds VP8/VP9/AV1, so a TikTok or X H.264 file has to be re-encoded.
             Format::Webm => vec!["-f", "bv*+ba/b", "-S", "ext:webm:webm", "--recode-video", "webm"],
             Format::Mkv => vec!["-f", "bv*+ba/b", "--remux-video", "mkv"],
+            Format::Gif => vec!["-f", "bv*", "-S", "res:480", "--recode-video", "gif", "--postprocessor-args", GIF],
             Format::Mp3 => audio("mp3"),
             Format::M4a => audio("m4a"),
             Format::Flac => audio("flac"),

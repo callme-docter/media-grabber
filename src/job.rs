@@ -90,10 +90,12 @@ fn parse(line: &str) -> Option<Event> {
     }
 }
 
-/// Turns yt-dlp's long Instagram login error into something readable.
+/// Turns the yt-dlp errors people will hit most into something readable.
 fn friendly(error: &str) -> String {
     if error.contains("[Instagram]") && (error.contains("empty media response") || error.contains("login")) {
         "Instagram won't show this post without a login. Only public posts can be downloaded.".into()
+    } else if error.contains("Requested format is not available") {
+        "This link has nothing in that format. A GIF needs a link with a video.".into()
     } else {
         error.to_string()
     }
@@ -235,6 +237,7 @@ mod tests {
     #[test]
     fn explains_common_errors() {
         assert!(friendly("[Instagram] abc: Instagram sent an empty media response.").contains("public posts"));
+        assert!(friendly("[soundcloud] 1: Requested format is not available. Use ...").contains("needs a link with a video"));
         assert_eq!(friendly("[youtube] x: Video unavailable"), "[youtube] x: Video unavailable");
     }
 

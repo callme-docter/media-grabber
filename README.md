@@ -7,8 +7,9 @@ You know those "free video downloader" sites: pop-ups, fake download buttons, a 
 ## What it can do
 
 - **Five sites out of the box:** YouTube, TikTok, Instagram Reels, X/Twitter and SoundCloud. Hundreds of other sites work too, because it's built on [yt-dlp](https://github.com/yt-dlp/yt-dlp).
-- **Ten formats:**
+- **Eleven formats:**
   - Video: MP4 (best quality, 1080p or 720p), WEBM, MKV
+  - GIF: the first 30 seconds, up to 480 pixels, no sound
   - Audio: MP3, M4A, FLAC, WAV, OPUS
 - **Several links at once:** paste one per line and they all download side by side, each with its own progress bar, speed and time left.
 - **Files land where you want them,** named after the video's title, with the title and artist written into the file.
